@@ -1,81 +1,113 @@
 'use client'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from "@/components/ui/form";
+
+import { useAuth } from "../context/AuthContext";
+import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
+import axios from "axios";
 
 const LoginSchema = z.object({
-  email: z.string().email('Invalid Email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-})
+  email: z.string().email("Invalid Email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
 
-type LoginFormData = z.infer<typeof LoginSchema>
+type LoginFormData = z.infer<typeof LoginSchema>;
 
 export default function LoginPage() {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginFormData>({
+  const { setUser } = useAuth();
+  const router = useRouter();
+
+  const { mutate: SignIn, isPending } = useMutation({
+    mutationFn: async (data: LoginFormData) => {
+      const response = await axios.post("https://0z4xjlw2-4000.asse.devtunnels.ms/api/auth/sign-in", data);
+      return response.data;
+    },
+
+    onSuccess: (data) => {
+      setUser(data.user, data.accessToken);
+      router.push("/todo");
+    },
+
+    onError: (error: any) => {
+      console.log(error?.message || "Login failed");
+    },
+  });
+
+  const form = useForm<LoginFormData>({
     resolver: zodResolver(LoginSchema),
-  })
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
 
-  const onSubmit = async (data:any) => {
-    console.log('Form Data:', data)
+  const onSubmit = (data: LoginFormData) => {
+    SignIn(data);
 
-  }
+  };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-100" >
-      <Card className="w-[350px] border-0 ring-0 shadow-lg">
+    <div className="flex items-center justify-center min-h-screen bg-gray-100">
+      <Card className="w-[350px] shadow-lg border-0 ring-0">
         <CardHeader>
           <CardTitle className="text-center">Login</CardTitle>
         </CardHeader>
 
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            
-            <div className="space-y-4">
-              <Label>Email</Label>
-              <Input className="focus-visible:border-blue-500 focus-visible:ring-1"
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
 
-                type="email"
-                placeholder="Enter your email"
-                {...register('email')}
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input type="email" className="focus:outline-none focus:ring-2 focus:ring-blue-2" placeholder="Enter your email" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
-              {errors.email && (
-                <p className="text-red-500 text-sm">
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
 
-            <div className="space-y-4">
-              <Label>Password</Label>
-              <Input
-              className='focus-visible:border-blue-500 focus-visible:ring-1'
-                type="password"
-                placeholder="Enter your password"
-                {...register('password')}
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="Enter your password" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
-              {errors.password && (
-                <p className="text-red-500 text-sm">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
 
-            <Button type="submit" className="mt-25 mb-5 w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Logging in...' : 'Login'}
-            </Button>
-          </form>
+              <Button type="submit" className="mt-25 mb-5 w-full" disabled={isPending}>
+                {isPending ? "Logging in..." : "Login"}
+              </Button>
+
+            </form>
+          </Form>
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

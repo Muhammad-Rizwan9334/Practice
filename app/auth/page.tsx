@@ -1,7 +1,6 @@
 "use client";
 
 import axios from "axios";
-import { title } from "process";
 import { useEffect, useState } from "react";
 
 type User = {
